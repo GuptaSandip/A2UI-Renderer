@@ -139,6 +139,12 @@ Each one is rendered by a trusted component in the UI layer.
 
 ---
 
+## Live demo
+
+Open the deployed app here:
+
+https://a2-ui-renderer.vercel.app/
+
 ## Getting started
 
 ### Install dependencies
