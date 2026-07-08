@@ -12,6 +12,20 @@ interface ChatMessage {
   text?: string; // for user messages
   uiNode?: A2UIComponent; // for agent A2UI responses
   validationError?: string; // set when the agent payload fails schema validation
+  resolvedText?: string; // when set, replaces uiNode after an action fires on it
+}
+
+function describeAction(action: AgentAction): string {
+  switch (action.action) {
+    case 'confirm_slot':
+      return 'Slot confirmed.';
+    case 'cancel_slot':
+      return 'Request cancelled.';
+    case 'submit_lead':
+      return `Thanks${action.payload.name ? `, ${action.payload.name}` : ''} — we'll be in touch shortly.`;
+    default:
+      return `Action "${action.action}" completed.`;
+  }
 }
 
 export default function App() {
@@ -45,18 +59,24 @@ export default function App() {
     setInput('');
   };
 
-  // Central handler for all UI interactions (button clicks, form submits).
-  // In a real app this would send the action back to the agent/backend.
-  const handleAction = (action: AgentAction) => {
+  // Fires when a button/form inside a specific agent message triggers an action.
+  // Simulates the agent streaming back a new, simpler UI state in response —
+  // the interactive card collapses into a short confirmation line.
+  const handleActionForMessage = (messageId: string) => (action: AgentAction) => {
     setLog((prev) => [
       ...prev,
       `Action received: ${action.action} — payload: ${JSON.stringify(action.payload)}`,
     ]);
+
+    const friendlyText = describeAction(action);
+
+    setMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, uiNode: undefined, resolvedText: friendlyText } : m))
+    );
   };
 
   return (
-    <ActionContext.Provider value={handleAction}>
-      <div className="mx-auto flex h-screen max-w-2xl flex-col gap-4 p-6">
+    <div className="mx-auto flex h-screen max-w-2xl flex-col gap-4 p-6">
         <h1 className="text-xl font-bold text-gray-900">A2UI Renderer Demo</h1>
 
         <div className="flex-1 space-y-4 overflow-y-auto rounded-lg border border-gray-200 p-4">
@@ -77,8 +97,16 @@ export default function App() {
                   <div className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
                     ⚠️ Agent sent an invalid A2UI payload: {msg.validationError}
                   </div>
+                ) : msg.resolvedText ? (
+                  <div className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+                    {msg.resolvedText}
+                  </div>
                 ) : (
-                  msg.uiNode && <Renderer node={msg.uiNode} />
+                  msg.uiNode && (
+                    <ActionContext.Provider value={handleActionForMessage(msg.id)}>
+                      <Renderer node={msg.uiNode} />
+                    </ActionContext.Provider>
+                  )
                 )}
               </div>
             )
@@ -109,6 +137,5 @@ export default function App() {
           </button>
         </div>
       </div>
-    </ActionContext.Provider>
   );
 }
